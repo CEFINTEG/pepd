@@ -1,0 +1,44 @@
+scenario: "非同期処理・タイミングのテスト"
+tests:
+  - test: "有効期限更新時の旧ジョブキャンセルと新ジョブ登録"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-timing-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          # 15秒後に期限切れ
+          time_end: "{now+15s}" 
+          source:
+            ip_cidrs: ["10.0.0.1/32"]
+          destination:
+            ip_cidrs: ["10.0.0.2/32"]
+          protocol: "tcp"
+          port: 22
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+
+      # 非同期での基盤適用を待機
+      - wait: 1
+
+      # 期限切れ前に有効期限を更新
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "{now+1h}" # 1時間後に延長
+        expected:
+          status_code: 202
+
+      # 元の期限(15秒)を確実に過ぎるまで待機
+      - wait: 20
+
+      # 待機後、ルールが維持されているか確認
+      - path: "/api/v1/rules/{rule_id}/status"
+        method: "GET"
+        expected:
+          status_code: 200

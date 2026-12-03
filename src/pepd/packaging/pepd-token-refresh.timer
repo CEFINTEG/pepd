@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic Refresh Timer for PEPD Kubernetes Token
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=12h
+Persistent=true
+Unit=pepd-token-refresh.service
+
+[Install]
+WantedBy=timers.target

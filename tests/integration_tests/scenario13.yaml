@@ -1,0 +1,64 @@
+scenario: "13: 認可ルール取得・単一(テスト)"
+tests:
+  - test: "GET_RULE_001: 正常系: 存在する正常UUIDを指定してルール取得"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-get-001-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 2
+      - path: "/api/v1/rules/{rule_id}"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            rule_id: "{rule_id}"
+  - test: "GET_RULE_002: 異常系: 存在しない正常UUIDを指定"
+    steps:
+      - path: "/api/v1/rules/00000000-0000-4000-8000-000000000000"
+        method: "GET"
+        expected:
+          status_code: 404
+          body:
+            code: "E1004_RULE_NOT_FOUND"
+  - test: "GET_RULE_003: 異常系: rule_id がUUID形式でない ('rule-12345')"
+    steps:
+      - path: "/api/v1/rules/rule-12345"
+        method: "GET"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "GET_RULE_004: 異常系: rule_id に大文字が含まれるUUID"
+    steps:
+      - path: "/api/v1/rules/00000000-0000-4000-8000-00000000000A"
+        method: "GET"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "GET_RULE_005: 異常系: rule_id が桁数不足・ハイフンなし"
+    steps:
+      - path: "/api/v1/rules/00000000000040008000000000000000"
+        method: "GET"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"

@@ -1,0 +1,249 @@
+scenario: "15: 有効期限更新(テスト)"
+tests:
+  - test: "PATCH_EXPIRY_001: 正常系: 現在のtime_endより未来の有効期限を指定して延長"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-001-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2026-12-31T00:00:00Z"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 2
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "2027-06-01T00:00:00Z"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+            time_end: "2027-06-01T00:00:00Z"
+  - test: "PATCH_EXPIRY_002: 異常系: rule_id がUUID形式でない"
+    steps:
+      - path: "/api/v1/rules/rule-12345/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "2027-06-01T00:00:00Z"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "PATCH_EXPIRY_003: 異常系: 存在しない rule_id を指定"
+    steps:
+      - path: "/api/v1/rules/00000000-0000-4000-8000-000000000000/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "2027-06-01T00:00:00Z"
+        expected:
+          status_code: 404
+          body:
+            code: "E1004_RULE_NOT_FOUND"
+  - test: "PATCH_EXPIRY_004: 異常系: リクエストBodyが非JSON (text/plain)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-004-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 1
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        raw_body: "plain text"
+        headers:
+          Content-Type: "text/plain"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "PATCH_EXPIRY_005: 異常系: リクエストBodyが不正JSON構文"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-005-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 1
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        raw_body: "{\"time_end\": "
+        headers:
+          Content-Type: "application/json"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "PATCH_EXPIRY_008: 異常系: time_end に過去日時を指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-008-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2026-12-31T00:00:00Z"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 1
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "2020-01-01T00:00:00Z"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "PATCH_EXPIRY_009: 異常系: time_end に現在のtime_endと同値を指定(延長なし)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-009-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2026-12-31T00:00:00Z"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 1
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "2026-12-31T00:00:00Z"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "PATCH_EXPIRY_010: 異常系: time_end に現在のtime_endより前の未来日時を指定(短縮)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-010-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2026-12-31T00:00:00Z"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 1
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "2026-11-01T00:00:00Z"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "PATCH_EXPIRY_011: 異常系: time_end のフォーマット不正"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-011-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2026-12-31T00:00:00Z"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+      - wait: 1
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "2027/06/01 00:00:00"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"

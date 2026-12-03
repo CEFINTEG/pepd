@@ -1,0 +1,25 @@
+server:
+  bind_address: "0.0.0.0"
+  port: 18080
+
+logging:
+  level: "info"
+  file_path: "/var/log/SVztn/pepd.log"
+
+runtime:
+  rule_db_path: "/opt/SVztn/var/pepd-authz.db"
+  worker_threads: 4
+  default_action: "deny"
+  queue_max_size: 10000
+
+platforms:
+  enabled_targets:
+    - "cilium"
+  platform_connections:
+    cilium:
+      api_base_url: "https://127.0.0.1:6443"
+      request_timeout_seconds: 15
+      tls_verify: false
+      auth_type: "token_file"
+      credential_file: "/opt/SVztn/share/credentials/cilium-token"
+      kubeconfig: "/opt/SVztn/etc/config"

@@ -1,0 +1,36 @@
+{
+  "metadata": {
+    "name": "pepd"
+  },
+  "image": {
+    "image": "registry.example.local/pepd/pepd:0.8.0"
+  },
+  "command": [
+    "/opt/SVztn/bin/pepd",
+    "--config",
+    "/opt/SVztn/share/pep-config.yaml"
+  ],
+  "mounts": [
+    {
+      "container_path": "/opt/SVztn/share/pep-config.yaml",
+      "host_path": "/opt/SVztn/share/pep-config.yaml",
+      "readonly": true
+    },
+    {
+      "container_path": "/opt/SVztn/share/credentials",
+      "host_path": "/opt/SVztn/share/credentials",
+      "readonly": true
+    },
+    {
+      "container_path": "/opt/SVztn/var",
+      "host_path": "/opt/SVztn/var",
+      "readonly": false
+    },
+    {
+      "container_path": "/var/log/SVztn",
+      "host_path": "/var/log/SVztn",
+      "readonly": false
+    }
+  ],
+  "log_path": "pepd-container.log"
+}

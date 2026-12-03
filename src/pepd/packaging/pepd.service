@@ -1,0 +1,25 @@
+[Unit]
+Description=PEPD (Policy Enforcement Point Daemon)
+After=network.target
+Wants=pepd-token-refresh.timer
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/SVztn
+Environment="PYTHONDONTWRITEBYTECODE=1"
+ExecStartPre=/opt/SVztn/bin/pepd-refresh-token
+ExecStartPre=/opt/SVztn/bin/pepd --config /opt/SVztn/share/pep-config.yaml --check-config
+ExecStart=/opt/SVztn/bin/pepd --config /opt/SVztn/share/pep-config.yaml
+Restart=on-failure
+RestartSec=5
+
+KillMode=control-group
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

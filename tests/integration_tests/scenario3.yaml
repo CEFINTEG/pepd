@@ -1,0 +1,122 @@
+scenario: "状態遷移検証"
+tests:
+  - test: "明示取消：ACCEPTED -> APPLIED -> REVOKED"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-state-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source: { ip_cidrs: ["10.10.10.0/24"] }
+          destination: { ip_cidrs: ["192.168.20.0/24"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "state_rule_1"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+
+      - wait: 2
+
+      - path: "/api/v1/rules/{state_rule_1}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            status: "APPLIED"
+
+      - path: "/api/v1/rules/{state_rule_1}"
+        method: "DELETE"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+
+      - wait:  2
+
+      - path: "/api/v1/rules/{state_rule_1}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            status: "REVOKED"
+
+  - test: "TTL失効：自動取消成功時に EXPIRED へ遷移"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-state-02-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+5s}"
+          source: { ip_cidrs: ["10.10.10.0/24"] }
+          destination: { ip_cidrs: ["192.168.20.0/24"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        extract:
+          rule_id: "state_rule_2"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+
+      - wait: 1
+
+      - path: "/api/v1/rules/{state_rule_2}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            status: "APPLIED"
+
+      - wait: 6
+
+      - path: "/api/v1/rules/{state_rule_2}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            status: "EXPIRED"
+
+  - test: "適用中の即時削除要求による安全な遷移"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-state-03-{now_ms}"
+          direction: "egress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source: { ip_cidrs: ["172.16.0.0/16"] }
+          destination: { ip_cidrs: ["0.0.0.0/0"] }
+          protocol: "tcp"
+          port: 80
+          target_platform: "cilium"
+        extract:
+          rule_id: "state_rule_3"
+        expected:
+          status_code: 202
+
+      - wait: 2
+
+      - path: "/api/v1/rules/{state_rule_3}"
+        method: "DELETE"
+        expected:
+          status_code: 202
+
+      - wait: 6
+
+      - path: "/api/v1/rules/{state_rule_3}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            status: "REVOKED"

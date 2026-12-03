@@ -1,0 +1,385 @@
+openapi: 3.0.3
+info:
+  title: pepd API
+  version: 0.4.0
+  description: 認可ルールの作成・取得・更新・削除および適用前検証を行う API
+paths:
+  /rules:
+    post:
+      summary: 認可ルール作成
+      operationId: post_rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRequestPayload'
+      responses:
+        '202':
+          description: 成功応答
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleCreateResponse'
+        '400':
+          description: バリデーションエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '500':
+          description: 内部サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+    get:
+      summary: 認可ルール一覧取得
+      operationId: get_list_rules
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: target_platform
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功応答
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RuleResource'
+        '400':
+          description: バリデーションエラー
+          content:
+            application/json:
+              schema:
+                type: array # ハンドラーの実装に合わせて配列化
+                items:
+                  $ref: '#/components/schemas/ErrorFormat'
+        '500':
+          description: 内部サーバーエラー
+          content:
+            application/json:
+              schema:
+                type: array # ハンドラーの実装に合わせて配列化
+                items:
+                  $ref: '#/components/schemas/ErrorFormat'
+
+  /rules/{rule_id}:
+    parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: 認可ルール取得
+      operationId: get_rules
+      responses:
+        '200':
+          description: 成功応答
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleResource'
+        '400':
+          description: 無効な rule_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '404':
+          description: ルールが見つからない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '500':
+          description: 内部サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+    delete:
+      summary: 認可ルール取消
+      operationId: delete_rules
+      responses:
+        '202':
+          description: 成功応答
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleDeleteResponse'
+        '400':
+          description: 無効な rule_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '404':
+          description: ルールが見つからない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '500':
+          description: 内部サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+
+  /rules/{rule_id}/expiry:
+    parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: 有効期限更新
+      operationId: patch_rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - time_end
+              properties:
+                request_id:
+                  type: string
+                time_end:
+                  type: string
+                  format: date-time
+      responses:
+        '202':
+          description: 成功応答
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleExpiryUpdateResponse'
+        '400':
+          description: バリデーションエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '404':
+          description: ルールが見つからない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '500':
+          description: 内部サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+
+  /rules/{rule_id}/status:
+    parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: 適用状態取得
+      operationId: get_rules_status
+      responses:
+        '200':
+          description: 成功応答 (全て適用済み)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleResource'
+        '207':
+          description: 成功応答 (一部適用済み)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleResource'
+        '400':
+          description: 無効な rule_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '404':
+          description: ルールが見つからない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '500':
+          description: 内部サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+
+  /rules/validate:
+    post:
+      summary: 認可ルール適用前検証
+      operationId: post_validate_rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleRequestPayload'
+      responses:
+        '200':
+          description: 成功応答
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFormat'
+        '400':
+          description: バリデーションエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+        '500':
+          description: 内部サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorFormat'
+
+components:
+  schemas:
+    EndpointSet:
+      type: object
+      properties:
+        ip_cidrs:
+          type: array
+          items:
+            type: string
+
+    RuleRequestPayload:
+      type: object
+      required:
+        - request_id
+        - direction
+        - action
+        - time_end
+        - source
+        - destination
+        - protocol
+        - port
+        - target_platform
+      properties:
+        request_id:
+          type: string
+        direction:
+          type: string
+        action:
+          type: string
+        time_end:
+          type: string
+          format: date-time
+        source:
+          $ref: '#/components/schemas/EndpointSet'
+        destination:
+          $ref: '#/components/schemas/EndpointSet'
+        protocol:
+          type: string
+        port:
+          type: integer
+        target_platform:
+          type: string
+        platform_extensions:
+          type: object
+          additionalProperties: true
+
+    RuleResource:
+      type: object
+      properties:
+        rule_request:
+          $ref: '#/components/schemas/RuleRequestPayload'
+        rule_id:
+          type: string
+        status:
+          type: string
+        platform_results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ErrorFormat:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        request_id:
+          type: string
+
+    ValidationFormat:
+      type: object
+      additionalProperties: true
+
+    RuleCreateResponse:
+      type: object
+      properties:
+        rule_id:
+          type: string
+        request_id:
+          type: string
+        status:
+          type: string
+        target_platform:
+          type: string
+
+    RuleDeleteResponse:
+      type: object
+      properties:
+        rule_id:
+          type: string
+        request_id:
+          type: string
+        status:
+          type: string
+
+    RuleExpiryUpdateResponse:
+      type: object
+      properties:
+        rule_id:
+          type: string
+        status:
+          type: string
+        time_end:
+          type: string
+          format: date-time

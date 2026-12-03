@@ -1,0 +1,737 @@
+scenario: "17: 認可ルール適用前検証(テスト)"
+tests:
+  - test: "POST_VALIDATE_001: 正常系: 基本構成 (ingress / tcp / cilium / port=443)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-001-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_002: 正常系: direction='egress' 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-002-{now_ms}"
+          direction: "egress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_003: 正常系: source に IPv6 CIDR 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-003-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "2001:db8::/32"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_004: 正常系: source に複数 CIDR 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-004-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+              - "192.168.1.1/32"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_005: 正常系: source.ip_cidrs に空配列指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-005-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs: []
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_006: 正常系: destination に IPv6 CIDR 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-006-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "fd00::/8"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_007: 正常系: destination.ip_cidrs に空配列指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-007-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs: []
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_008: 正常系: protocol='udp' 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-008-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "udp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_009: 正常系: protocol='sctp' 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-009-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "sctp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_010: 正常系: port 最小境界値 (1)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-010-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 1
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_011: 正常系: port 最大境界値 (65535)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-011-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 65535
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_012: 正常系: port 数値文字列 ('8080')"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-012-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 8080
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_013: 正常系: target_platform='nsx' 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-013-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "nsx"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: False
+            errors: [code: "E2001_PLATFORM_ADAPTER_FAILURE"]
+  - test: "POST_VALIDATE_014: 正常系: target_platform='neutron' 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-014-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "neutron"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: False
+            errors: [code: "E2001_PLATFORM_ADAPTER_FAILURE"]
+  - test: "POST_VALIDATE_015: 正常系: target_platform='router' 指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-015-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "router"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: False
+            errors: [code: "E2001_PLATFORM_ADAPTER_FAILURE"]
+  - test: "POST_VALIDATE_016: 正常系: platform_extensions 値あり"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-016-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions:
+            k8s_namespace: "default"
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_017: 正常系: platform_extensions 未指定(省略)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-017-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 200
+          body:
+            valid: true
+            errors: []
+  - test: "POST_VALIDATE_018: 異常系: リクエストBodyが非JSON (text/plain)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        raw_body: "plain text body"
+        headers:
+          Content-Type: "text/plain"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_019: 異常系: リクエストBodyが不正JSON構文"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        raw_body: "{\"invalid_json\": "
+        headers:
+          Content-Type: "application/json"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_020: 異常系: リクエストBodyがJSON配列"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          - "array_item1"
+          - "array_item2"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_025: 異常系: direction 不正値 ('invalid_dir')"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-025-{now_ms}"
+          direction: "invalid_dir"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_028: 異常系: action 不正値 ('deny')"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-028-{now_ms}"
+          direction: "ingress"
+          action: "deny"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_031: 異常系: time_end に過去・現在日時を指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-031-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2020-01-01T00:00:00Z"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_032: 異常系: time_end の日時フォーマット不正"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-032-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2027/12/31 23:59:59"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_036: 異常系: source に 'ip_cidrs' キー欠落"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-036-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source: {}
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_038: 異常系: source.ip_cidrs に不正CIDR指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-038-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "999.999.999.999/32"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_042: 異常系: destination に 'ip_cidrs' キー欠落"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-042-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination: {}
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_044: 異常系: destination.ip_cidrs に不正CIDR指定"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-044-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "invalid-cidr"
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_047: 異常系: protocol 不正値 ('icmp')"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-047-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "icmp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_050: 異常系: port 境界値未満 (0)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-050-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 0
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_051: 異常系: port 負数 (-1)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-051-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: -1
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_052: 異常系: port 境界値超過 (65536)"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-052-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 65536
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+  - test: "POST_VALIDATE_056: 異常系: target_platform 不正値 ('aws')"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-056-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1h}"
+          source:
+            ip_cidrs:
+              - "10.0.0.0/8"
+          destination:
+            ip_cidrs:
+              - "192.168.1.0/24"
+          protocol: "tcp"
+          port: 443
+          target_platform: "aws"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"

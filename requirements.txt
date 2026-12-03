@@ -1,0 +1,13 @@
+aiosqlite==0.22.1
+build==1.4.4
+connexion==3.3.0
+coverage==7.10.7
+Flask==3.1.2
+gunicorn==23.0.0
+kubernetes==35.0.0
+mypy==1.19.1
+pytest==8.4.2
+pytest-asyncio==1.2.0
+pytest-cov==7.1.0
+PyYAML==6.0.3
+uvicorn==0.39.0

@@ -1,0 +1,381 @@
+scenario: "入力パラメータのテスト"
+tests:
+  - test: "正常系：全ての必須項目が正しいフォーマット"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-valid-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source:
+            ip_cidrs: ["192.168.1.0/24"]
+          destination:
+            ip_cidrs: ["10.0.0.0/8"]
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+
+  # 値のバリデーションエラー
+  - test: "異常系：不正な direction (both)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-dir-{now_ms}"
+          direction: "both" # 不正
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：不正な action (deny)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-act-{now_ms}"
+          direction: "ingress"
+          action: "deny" # allow のみ
+          time_end: "2030-12-31T23:59:59Z"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：不正な time_end フォーマット(RFC3339)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-time-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030/12/31 23:59:59" # 不正フォーマット
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：不正な source IP/CIDR"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-src-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source:
+            ip_cidrs: ["999.999.999.999/32"] # 不正IP
+          destination:
+            ip_cidrs: ["10.0.0.0/8"]
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：不正な destination IP/CIDR"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-dst-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source:
+            ip_cidrs: ["192.168.1.0/24"]
+          destination:
+            ip_cidrs: ["10.0.0.0/99"] # 不正CIDRマスク
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：許可されていないプロトコル (icmp)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-proto-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "icmp" # 不正
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：範囲外のポート番号 (65536)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-port-{now_ms}"
+          direction: "egress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 65536 # 範囲外
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：未定義の target_platform (aws)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-invalid-plat-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "aws" # 不正
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  # 必須項目欠落
+  - test: "異常系：EndpointSet の ip_cidrs 欠落"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-missing-cidrs-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source: {} # ip_cidrsキーが存在しない
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：必須項目(request_id)の欠落"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+
+  - test: "異常系：必須項目(source)の欠落"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-missing-src-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 400
+
+  - test: "異常系：必須項目(target_platform)の欠落"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-missing-plat-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "2030-12-31T23:59:59Z"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+        expected:
+          status_code: 400
+
+  # UpdateExpiryRequest(PATCH) の入力テスト
+  - test: "正常系：UpdateExpiryRequest の正常フォーマット"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-patch-valid-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+     
+      - wait: 1
+
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "{now+2d}"
+        expected:
+          status_code: 202
+
+  - test: "異常系：UpdateExpiryRequest で必須項目(time_end)の欠落"
+    steps:
+      - path: "/api/v1/rules/dummy-rule-id/expiry"
+        method: "PATCH"
+        inputs: {} # time_end なし
+        expected:
+          status_code: 400
+
+  - test: "異常系：UpdateExpiryRequest で time_end 形式不正"
+    steps:
+      - path: "/api/v1/rules/dummy-rule-id/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "invalid-time-format"
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：POST で time_end に過去時刻を指定した場合の拒否"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-past-time-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now-1d}" # 1日前の過去時刻
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "異常系：PATCH で有効期間を短縮(過去時刻を含む)しようとした場合の拒否"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-reduce-time-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+7d}" # 7日後
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        extract:
+          rule_id: "rule_id"
+        expected:
+          status_code: 202
+     
+      - wait: 1
+
+
+      - path: "/api/v1/rules/{rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "{now+1d}" # 現在設定されている7日後より前
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "正常系：同一 request_id を持つ要求の冪等性検証"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-idempotency-01"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 202
+     
+      - wait: 1
+
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-idempotency-01" # 同じID
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+        expected:
+          status_code: 202

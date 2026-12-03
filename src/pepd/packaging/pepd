@@ -1,0 +1,55 @@
+#!/bin/bash
+# /opt/SVztn/bin/pepd
+
+#export PYTHONDONTWRITEBYTECODE=1
+
+PEPD_HOME="/opt/SVztn"
+VENV_PYTHON="${PEPD_HOME}/.venv/bin/python"
+
+# --version, --help, --check-config
+for arg in "$@"; do
+    case "$arg" in
+        --version|--help|-h|--check-config)
+            exec "${VENV_PYTHON}" -m common.config "$@"
+            ;;
+    esac
+done
+
+# 設定ファイル妥当性チェック
+"${VENV_PYTHON}" -m common.config "$@" --check-config > /dev/null
+if [ $? -ne 0 ]; then
+    exit 1
+fi
+
+DAEMON_PID=""
+API_PID=""
+
+# 子プロセス停止処理
+stop_children() {
+    if [ -n "${API_PID}" ] && kill -0 "${API_PID}" 2>/dev/null; then
+        kill -TERM "${API_PID}" 2>/dev/null
+    fi
+    if [ -n "${DAEMON_PID}" ] && kill -0 "${DAEMON_PID}" 2>/dev/null; then
+        kill -TERM "${DAEMON_PID}" 2>/dev/null
+    fi
+    wait "${API_PID}" "${DAEMON_PID}" 2>/dev/null
+}
+
+# シグナル受信時（systemctl stop 等）は正常終了(0)する
+trap 'stop_children; exit 0' INT TERM
+
+# venv の Python を使ってバックエンドとフロントエンドを起動
+"${VENV_PYTHON}" -m daemon.main "$@" &
+DAEMON_PID=$!
+
+"${VENV_PYTHON}" -m api.app "$@" &
+API_PID=$!
+
+# どちらかのプロセスが終了するのを待機
+wait -n "${DAEMON_PID}" "${API_PID}" 2>/dev/null
+EXIT_CODE=$?
+
+# 片方が異常終了した場合はもう片方も止めて、その終了コードを返す
+stop_children
+exit ${EXIT_CODE}
+

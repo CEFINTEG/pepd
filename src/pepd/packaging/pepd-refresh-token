@@ -1,0 +1,43 @@
+#!/bin/bash
+set -eu
+
+K8S_NAMESPACE="${K8S_NAMESPACE:-kube-system}"
+K8S_SA_NAME="${K8S_SA_NAME:-pepd-sa}"
+CRED_DIR="/opt/SVztn/share/credentials"
+TOKEN_PATH="${CRED_DIR}/cilium-token"
+TOKEN_TMP="${CRED_DIR}/cilium-token.tmp.$$"
+
+# systemd (root) から実行された際にも確実に kubeconfig を参照できるように設定
+if [ -z "${KUBECONFIG:-}" ]; then
+    if [ -f "/etc/kubernetes/admin.conf" ]; then
+        export KUBECONFIG="/etc/kubernetes/admin.conf"
+    elif [ -f "/opt/SVztn/etc/config" ]; then
+        export KUBECONFIG="/opt/SVztn/etc/config"
+    elif [ -f "/root/.kube/config" ]; then
+        export KUBECONFIG="/root/.kube/config"
+    fi
+fi
+
+# 1. ServiceAccount / ClusterRoleBinding の作成 (未作成時のみ)
+if ! kubectl -n "${K8S_NAMESPACE}" get sa "${K8S_SA_NAME}" >/dev/null 2>&1; then
+    kubectl -n "${K8S_NAMESPACE}" create sa "${K8S_SA_NAME}" >/dev/null
+fi
+if ! kubectl get clusterrolebinding "${K8S_SA_NAME}-binding" >/dev/null 2>&1; then
+    kubectl create clusterrolebinding "${K8S_SA_NAME}-binding" \
+        --clusterrole=cluster-admin \
+        --serviceaccount="${K8S_NAMESPACE}:${K8S_SA_NAME}" >/dev/null
+fi
+
+# 2. 有効期限24時間のトークンを発行
+TOKEN=$(kubectl -n "${K8S_NAMESPACE}" create token "${K8S_SA_NAME}" --duration=24h)
+if [ -z "${TOKEN}" ]; then
+    echo "[ERROR] Failed to issue Kubernetes token for ${K8S_SA_NAME}" >&2
+    exit 1
+fi
+
+# 3. 一時ファイル経由でアトミックに cilium-token を更新 (権限: 0600)
+install -d -m 0750 "${CRED_DIR}"
+printf "%s" "${TOKEN}" > "${TOKEN_TMP}"
+chmod 0600 "${TOKEN_TMP}"
+mv -f "${TOKEN_TMP}" "${TOKEN_PATH}"
+

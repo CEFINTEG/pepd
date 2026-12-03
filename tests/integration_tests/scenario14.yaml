@@ -1,0 +1,192 @@
+scenario: "14: 認可ルール取得(テスト)"
+tests:
+  - test: "GET_LIST_RULES_001: 正常系: クエリパラメータ全て省略 (デフォルト取得)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs: {}
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_002: 正常系: status='ACCEPTED' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "ACCEPTED"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_003: 正常系: status='APPLYING' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "APPLYING"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_004: 正常系: status='APPLIED' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "APPLIED"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_005: 正常系: status='PARTIAL' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "PARTIAL"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_006: 正常系: status='FAILED' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "FAILED"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_007: 正常系: status='EXPIRED' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "EXPIRED"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_008: 正常系: status='REVOKED' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "REVOKED"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_009: 正常系: 存在しない status ('UNKNOWN') 指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "UNKNOWN"
+        expected:
+          status_code: 200
+          body: []
+  - test: "GET_LIST_RULES_010: 正常系: target_platform='cilium' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          target_platform: "cilium"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_011: 正常系: target_platform='nsx' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          target_platform: "nsx"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_012: 正常系: target_platform='neutron' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          target_platform: "neutron"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_013: 正常系: target_platform='router' で絞り込み"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          target_platform: "router"
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_014: 正常系: 存在しない target_platform 指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          target_platform: "unknown_plat"
+        expected:
+          status_code: 200
+          body: []
+  - test: "GET_LIST_RULES_015: 正常系: status と target_platform の複合条件指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          status: "APPLIED"
+          target_platform: "cilium"
+          page: 1
+          page_size: 20
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_016: 正常系: page=1, page_size=1 (最小境界値)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page: 1
+          page_size: 1
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_017: 正常系: page=2, page_size=20 (ページネーション)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page: 2
+          page_size: 20
+        expected:
+          status_code: 200
+  - test: "GET_LIST_RULES_019: 異常系: page に境界値未満 (0) を指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page: 0
+        expected:
+          status_code: 400
+  - test: "GET_LIST_RULES_020: 異常系: page に負数 (-1) を指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page: -1
+        expected:
+          status_code: 400
+  - test: "GET_LIST_RULES_021: 異常系: page に非整数文字列 ('abc') を指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page: "abc"
+        expected:
+          status_code: 400
+  - test: "GET_LIST_RULES_022: 異常系: page_size に境界値未満 (0) を指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page_size: 0
+        expected:
+          status_code: 400
+  - test: "GET_LIST_RULES_023: 異常系: page_size に負数 (-5) を指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page_size: -5
+        expected:
+          status_code: 400
+  - test: "GET_LIST_RULES_024: 異常系: page_size に非整数文字列 ('xyz') を指定"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page_size: "xyz"
+        expected:
+          status_code: 400

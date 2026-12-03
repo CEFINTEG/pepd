@@ -1,0 +1,47 @@
+[project]
+name = "pepd"
+description = "pepd - A Web API for controlling access to various network devices."
+version = "0.8.0"
+requires-python = ">=3.9"
+dependencies = [
+    "aiosqlite==0.22.1",
+    "connexion==3.3.0",
+    "flask==3.1.2",
+    "gunicorn==23.0.0",
+    "kubernetes==35.0.0",
+    "uvicorn==0.39.0",
+    "PyYAML>=6.0",
+]
+
+[dependency-groups]
+dev = [
+    "build>=1.4.4",
+    "coverage>=7.10.7",
+    "mypy>=1.19.1",
+    "pytest>=8.4.2",
+    "pytest-asyncio>=1.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[build-system]
+requires = ["setuptools >= 77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = [ "src" ]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "tests",
+]
+pythonpath = [
+    "src",
+]
+
+[tool.pyright]
+include = ["src"]
+exclude = []
+#venvPath = "."
+#venv = ".venv"
+typeCheckingMode = "strict"
+

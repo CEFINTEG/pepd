@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh Kubernetes ServiceAccount Token for PEPD
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/SVztn/bin/pepd-refresh-token

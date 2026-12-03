@@ -1,0 +1,40 @@
+scenario: "シャットダウン・終了処理のテスト"
+tests:
+  - test: "プロセス再起動後のデータ整合性確認"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-shutdown-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1d}"
+          source: { ip_cidrs: ["10.20.30.0/24"] }
+          destination: { ip_cidrs: ["192.168.1.0/24"] }
+          protocol: "tcp"
+          port: 8080
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id_shutdown"
+        expected:
+          status_code: 202
+
+      - wait: 2
+
+      - path: "/api/v1/rules/{rule_id_shutdown}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            status: "APPLIED"
+
+     #- pause: "pepd のプロセスを再起動し、起動完了後に Enter を押下してください"
+      - command: "sudo systemctl restart pepd"
+
+      - path: "/api/v1/rules/{rule_id_shutdown}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+          body:
+            status: "APPLIED"

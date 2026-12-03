@@ -1,0 +1,213 @@
+scenario: "エンドポイント別検証"
+tests:
+  - test: "POST /rules : 受理応答、永続化、ジョブ投入の確認"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-ep-post-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+10d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 80
+          target_platform: "cilium"
+          platform_extensions: {}
+        extract:
+          rule_id: "rule_id_1"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+
+      - wait: 2
+
+      - path: "/api/v1/rules/{rule_id_1}"
+        method: "GET"
+        expected:
+          status_code: 200
+          
+      - path: "/api/v1/rules/{rule_id_1}/status"
+        method: "GET"
+        expected:
+          status_code: 200
+
+  - test: "GET /rules/{rule_id} : 不存在時の404応答"
+    steps:
+      - path: "/api/v1/rules/00000000-0000-0000-0000-000000000000"
+        method: "GET"
+        expected:
+          status_code: 404
+          body:
+            code: "E1004_RULE_NOT_FOUND"
+
+  - test: "GET /rules : クエリ検証 (page/page_size の境界値)"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page: 0
+          page_size: 10
+        expected:
+          status_code: 400
+          body:
+            - code: "E1001_INVALID_ARGUMENT"
+
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          page: 1
+          page_size: 0
+        expected:
+          status_code: 400
+          body:
+            - code: "E1001_INVALID_ARGUMENT"
+
+  - test: "GET /rules : 条件絞り込みとページングの正常動作"
+    steps:
+      - path: "/api/v1/rules"
+        method: "GET"
+        inputs:
+          target_platform: "cilium"
+          page: 1
+          page_size: 10
+        expected:
+          status_code: 200
+
+  - test: "PATCH /rules/{rule_id}/expiry : 存在確認と受理応答"
+    steps:
+      - path: "/api/v1/rules/00000000-0000-0000-0000-000000000000/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "{now+30d}"
+        expected:
+          status_code: 404
+          body:
+            code: "E1004_RULE_NOT_FOUND"
+
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-ep-patch-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+10d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 80
+          target_platform: "cilium"
+        extract:
+          rule_id: "patch_rule_id"
+        expected:
+          status_code: 202
+
+      - wait: 1
+
+      - path: "/api/v1/rules/{patch_rule_id}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "{now+30d}"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+            
+  - test: "PATCH /rules/{rule_id}/expiry : 認可有効期間の単調増加検証"
+    steps:
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-ep-patch-02-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+30d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 80
+          target_platform: "cilium"
+        extract:
+          rule_id: "patch_rule_id_2"
+        expected:
+          status_code: 202
+
+      - wait: 1
+      
+      - path: "/api/v1/rules/{patch_rule_id_2}/expiry"
+        method: "PATCH"
+        inputs:
+          time_end: "{now+5d}" # 短縮しようとする
+        expected:
+          status_code: 400
+          body:
+            code: "E1001_INVALID_ARGUMENT"
+
+  - test: "POST /rules/validate : 副作用なし・検証結果形式"
+    steps:
+      - path: "/api/v1/rules/validate"
+        method: "POST"
+        inputs:
+          request_id: "req-ep-val-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+1d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 443
+          target_platform: "cilium"
+          platform_extensions: {}
+        expected:
+          status_code: 200
+          body:
+            valid: true
+
+  - test: "DELETE /rules/{rule_id} : 存在確認"
+    steps:
+      - path: "/api/v1/rules/00000000-0000-0000-0000-000000000000"
+        method: "DELETE"
+        expected:
+          status_code: 404
+          body:
+            code: "E1004_RULE_NOT_FOUND"
+
+  - test: "DELETE /rules/{rule_id} : 正常削除と冪等性(二重削除)の確認"
+    steps:
+      # テスト用のルール
+      - path: "/api/v1/rules"
+        method: "POST"
+        inputs:
+          request_id: "req-ep-del-01-{now_ms}"
+          direction: "ingress"
+          action: "allow"
+          time_end: "{now+10d}"
+          source: { ip_cidrs: ["192.168.1.0/24"] }
+          destination: { ip_cidrs: ["10.0.0.0/8"] }
+          protocol: "tcp"
+          port: 80
+          target_platform: "cilium"
+        extract:
+          rule_id: "del_rule_id"
+        expected:
+          status_code: 202
+          
+      - wait: 1
+
+      - path: "/api/v1/rules/{del_rule_id}"
+        method: "DELETE"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"
+            
+      - wait: 1
+      
+      - path: "/api/v1/rules/{del_rule_id}"
+        method: "DELETE"
+        expected:
+          status_code: 202
+          body:
+            status: "ACCEPTED"

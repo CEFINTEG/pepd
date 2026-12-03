@@ -1,0 +1,16 @@
+{
+  "metadata": {
+    "name": "pepd-sandbox",
+    "namespace": "default",
+    "attempt": 1,
+    "uid": "pepd-sandbox-uid"
+  },
+  "log_directory": "/var/log/SVztn",
+  "linux": {
+    "security_context": {
+      "namespace_options": {
+        "network": 2
+      }
+    }
+  }
+}
